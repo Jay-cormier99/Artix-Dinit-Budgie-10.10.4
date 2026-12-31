@@ -1,0 +1,24 @@
+pkgname=budgie-control-center
+pkgver=2.1.3
+pkgrel=1
+pkgdesc='budgie-control-center for Budgie on Artix dinit (no systemd)'
+arch=('x86_64')
+url='https://github.com/BuddiesOfBudgie/budgie-control-center'
+license=('custom')
+makedepends=(git meson ninja glib2-devel libxslt)
+depends=(accountsservice colord colord-gtk fontconfig gcr gnome-desktop gnome-online-accounts gnome-settings-daemon gnutls gsettings-desktop-schemas gsound gtk3 ibus krb5 libcups libepoxy libgtop libgudev libhandy libmm-glib libnm libnma libpulse libpwquality libxi libxml2 polkit smbclient udisks2 upower)
+source=("$pkgname::git+https://github.com/BuddiesOfBudgie/budgie-control-center.git#commit=971ebb7a3e12aeb58b1a036ebd0cc7f2a0e7eb4e")
+sha256sums=('SKIP')
+
+prepare() {
+  git -C "$pkgname" submodule update --init
+}
+
+build() {
+  arch-meson "$pkgname" build --sysconfdir=/etc -Dwayland=true -Ddocumentation=false
+  meson compile -C build
+}
+
+package() {
+  meson install -C build --destdir "$pkgdir"
+}

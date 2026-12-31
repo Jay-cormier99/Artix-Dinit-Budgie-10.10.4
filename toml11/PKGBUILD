@@ -1,0 +1,20 @@
+pkgname=toml11
+pkgver=4.4.0
+pkgrel=1
+pkgdesc='toml11 for Budgie on Artix dinit (no systemd)'
+arch=('any')
+url='https://github.com/ToruNiina/toml11'
+license=('custom')
+makedepends=(git cmake ninja)
+depends=()
+source=("$pkgname::git+https://github.com/ToruNiina/toml11.git#commit=be08ba2be2a964edcdb3d3e3ea8d100abc26f286")
+sha256sums=('SKIP')
+
+build() {
+  cmake -S "$pkgname" -B build -G Ninja -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release 
+  cmake --build build
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+}

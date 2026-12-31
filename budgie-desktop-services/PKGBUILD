@@ -1,0 +1,20 @@
+pkgname=budgie-desktop-services
+pkgver=1.0.3
+pkgrel=1
+pkgdesc='budgie-desktop-services for Budgie on Artix dinit (no systemd)'
+arch=('x86_64')
+url='https://forge.moderndesktop.dev/BuddiesOfBudgie/budgie-desktop-services'
+license=('custom')
+makedepends=(git cmake ninja clang extra-cmake-modules toml11)
+depends=(qt6-base qt6-wayland kwayland)
+source=("$pkgname::git+https://forge.moderndesktop.dev/BuddiesOfBudgie/budgie-desktop-services.git#commit=fcb4aeec470bccd32510dfec3d055f536ff76156")
+sha256sums=('SKIP')
+
+build() {
+  cmake -S "$pkgname" -B build -G Ninja -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DINSTALL_DESKTOP_FILE=ON -DINSTALL_SERVICE_FILES=OFF -DINSTALL_LABWC=ON
+  cmake --build build
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+}

@@ -1,353 +1,90 @@
 # Budgie 10.10.4 on Artix Linux with dinit
 
+Budgie on Wayland with labwc, built as pacman packages, without systemd.
+
 ## Status
 
-Successfully installed and verified:
+Replayed on a clean VM on 2026-12-31: all six packages built and installed, the Budgie session started, and no package with `systemd` in its name was installed. logind answered `yes` to `CanPowerOff` and `CanReboot`. **Restart and Power Off from the Budgie menu have not yet been confirmed on this replay.**
 
-- Desktop: Budgie 10.10.4
-- Session: Wayland
-- Compositor: labwc 0.20.3
-- Session manager: budgie-session 1.0.1
-- Control Center: budgie-control-center 2.1.3
-- Desktop services: budgie-desktop-services 1.0.3
-- Network applet: network-manager-applet 1.37.0
-- Init: dinit with `elogind-dinit` preserved
-- AUR: not used
+Tested on Artix with dinit, with KDE Plasma and SDDM already installed. A bare base install has not been tested.
 
-Verified running processes included `labwc`, `budgie-panel`, `nm-applet`, `org.buddiesofbudgie.Services`, and the labwc bridge.
+## Versions
 
-## Important notes
+| Package | Version | Pinned commit |
+|---|---|---|
+| toml11 | 4.4.0 | `be08ba2be2a964edcdb3d3e3ea8d100abc26f286` |
+| magpie | 0.9.4 | `08258450d05ff23ed9d572a13e9a12727a8230e8` |
+| budgie-session | 1.0.1 | `020e5d0f55ee5ac186bcfac8aeb1dd765d275498` |
+| budgie-desktop | 10.10.4 | `850d1a20481c77400b4bc580691a1226d3c638c5` |
+| budgie-control-center | 2.1.3 | `971ebb7a3e12aeb58b1a036ebd0cc7f2a0e7eb4e` |
+| budgie-desktop-services | 1.0.3 | `fcb4aeec470bccd32510dfec3d055f536ff76156` |
 
-- Budgie packages are not available in the enabled Artix repositories. Build them from source.
-- Budgie 10.10+ is Wayland-only and uses labwc, not magpie.
-- Do not install `seatd-dinit` alongside `elogind-dinit`; they conflict through `init-logind`.
-- `magpie` is only used here to install shared Mutter GSettings schemas. It is not Budgie 10.10's compositor.
-- `pkg-config` is provided by the `pkgconf` package.
-- `python-systemd` is intentionally omitted. Budgie Desktop is built with `-Dwith-runtime-dependencies=false`.
-- Source-installed components are not tracked by pacman and will not be updated by `pacman -Syu`.
+`network-manager-applet` and SDDM come from the repositories.
 
-## 1. Verify the base system
+## 1. Check the base system
 
 ```bash
-ps -p 1 -o comm=
-sudo pacman -S pkgconf
-pkg-config --modversion libelogind
+ps -p 1 -o comm=          # expect: dinit
+sudo pacman -Syu
+sudo pacman -S --needed base-devel git
 ```
 
-Expected PID 1: `dinit`.
+## 2. Build and install
 
-## 2. Install initial build dependencies
+Run as your normal user, not root. The order matters. `makepkg` installs each package's dependencies (including `cmake`, `ninja` and `clang`).
 
 ```bash
-sudo pacman -S --needed base-devel git meson ninja sassc vala \
-  accountsservice gnome-settings-daemon gtk-layer-shell ibus intltool \
-  libgee libpeas-2 libxfce4windowing zenity
+git clone https://github.com/Jay-cormier99/Artix-Dinit-Budgie-10.10.4
+cd Artix-Dinit-Budgie-10.10.4
+for p in toml11 magpie budgie-session budgie-desktop budgie-control-center budgie-desktop-services; do
+  (cd "$p" && makepkg -siC) || { echo "FAILED: $p"; break; }
+done
 ```
 
-Additional dependencies required by the magpie build:
+## 3. Network applet and SDDM
 
 ```bash
-sudo pacman -S --needed gobject-introspection glib2-devel sysprof
+sudo pacman -S --needed network-manager-applet sddm sddm-dinit
+ls /etc/dinit.d/boot.d/ | grep -E 'sddm|elogind|NetworkManager'
 ```
 
-Dependency mapping:
+If `sddm` is not listed, run `sudo dinitctl --offline enable sddm`. Reboot and select **Budgie** at SDDM.
 
-| Missing item | Package |
-|---|---|
-| `pkg-config` | `pkgconf` |
-| `g-ir-scanner` | `gobject-introspection` |
-| `glib-mkenums` | `glib2-devel` |
-| `org.gnome.Sysprof3.Profiler.xml` | `sysprof` |
-
-## 3. Build magpie for shared Mutter schemas
+## 4. Verify
 
 ```bash
-cd "$HOME"
-[ -d magpie ] || git clone --depth 1 \
-  https://github.com/BuddiesOfBudgie/magpie.git
-cd magpie
-
-rm -rf build
-arch-meson . build \
-  -Degl_device=true \
-  -Dsystemd=false \
-  -Dwith_shared_components=true
-
-ninja -C build
-sudo ninja -C build install
-sudo ldconfig
+echo "$XDG_CURRENT_DESKTOP $XDG_SESSION_TYPE"     # Budgie wayland
+pgrep -af 'labwc|budgie-panel|nm-applet|buddiesofbudgie'
+pacman -Qq | grep -i systemd                      # expect nothing
+for m in CanPowerOff CanReboot; do
+  gdbus call --system --dest org.freedesktop.login1 \
+    --object-path /org/freedesktop/login1 \
+    --method org.freedesktop.login1.Manager.$m
+done
 ```
 
-This installs `org.gnome.mutter.gschema.xml` and `org.gnome.mutter.wayland.gschema.xml`.
+Then check the panel, app launching, Control Center, the network icon, the lock screen, Restart and Power Off.
 
-## 4. Install Wayland and Budgie dependencies
+## The power patch
+
+Without systemd, budgie-session falls back to a system backend whose shutdown step does nothing. `budgie-session/loginctl-power.patch` makes it call `loginctl reboot` or `loginctl poweroff` through elogind. The PKGBUILD applies it for you.
+
+## Notes
+
+- magpie is installed for the Mutter GSettings schemas. The compositor is labwc.
+- Keep `elogind-dinit`. Do not add `seatd-dinit`; they conflict.
+- `python-systemd` is left out (`-Dwith-runtime-dependencies=false`).
+- budgie-desktop-services is built with `INSTALL_SERVICE_FILES=OFF`, so no systemd user unit is installed.
+- No AUR packages are needed.
+
+## Updating and removing
+
+`pacman -Syu` does not update these six. Change the commit and `pkgver` in a PKGBUILD, then run `makepkg -siC`. After a major library update they may need a rebuild.
+
+To remove them:
 
 ```bash
-sudo pacman -S --needed \
-  labwc xorg-xwayland \
-  xdg-desktop-portal-gtk xdg-desktop-portal-wlr \
-  accountsservice alsa-lib cairo gammastep git glib2-devel \
-  gnome-desktop gnome-settings-daemon gobject-introspection grim \
-  gsettings-desktop-schemas gstreamer gtk-layer-shell gtk3 gtklock \
-  libcanberra libgee libgtop libnotify libpeas-2 libpulse \
-  libxfce4windowing mesa-utils meson ninja polkit \
-  python-dbus python-gobject python-psutil sassc slurp \
-  swaybg swayidle upower util-linux-libs vala wlopm
+sudo pacman -Rns budgie-control-center budgie-desktop-services budgie-desktop budgie-session magpie toml11
 ```
 
-Do not add `seatd-dinit`; keep `elogind-dinit`.
-
-## 5. Build budgie-session 1.0.1
-
-```bash
-cd "$HOME"
-git clone --depth 1 --branch v1.0.1 \
-  https://github.com/BuddiesOfBudgie/budgie-session.git
-cd budgie-session
-
-sudo pacman -S --needed xtrans
-
-arch-meson . build \
-  --sysconfdir=/etc \
-  -Dsystemd=false \
-  -Dsystemd_session=disable \
-  -Dsystemd_journal=false \
-  -Dman=false
-
-ninja -C build
-sudo ninja -C build install
-```
-
-The Artix package providing `xtrans.pc` is `xtrans`, not `xorg-xtrans`.
-
-## 6. Build budgie-desktop 10.10.4
-
-```bash
-cd "$HOME"
-git clone --depth 1 --branch v10.10.4 \
-  https://github.com/BuddiesOfBudgie/budgie-desktop.git
-cd budgie-desktop
-git submodule update --init
-
-arch-meson . build \
-  --sysconfdir=/etc \
-  -Dwith-gtk-doc=false \
-  -Dwith-runtime-dependencies=false
-
-ninja -C build
-sudo ninja -C build install
-```
-
-This installs `/usr/share/wayland-sessions/budgie-desktop.desktop`, `startbudgielabwc`, the Budgie panel, daemon, applets, Raven, and labwc bridge.
-
-## 7. Build budgie-control-center 2.1.3
-
-```bash
-cd "$HOME"
-git clone --depth 1 --branch v2.1.3 \
-  https://github.com/BuddiesOfBudgie/budgie-control-center.git
-cd budgie-control-center
-git submodule update --init
-
-sudo pacman -S --needed libhandy gcr libpwquality libnma gsound
-
-arch-meson . build \
-  --sysconfdir=/etc \
-  -Dwayland=true \
-  -Ddocumentation=false
-
-ninja -C build
-sudo ninja -C build install
-```
-
-The build uses the included `gvc` and `tecla` subprojects.
-
-Additional dependency mapping:
-
-| Missing dependency | Artix package |
-|---|---|
-| `libhandy-1` | `libhandy` |
-| `gcr-base-3` | `gcr` |
-| `pwquality` | `libpwquality` |
-| `libnma` | `libnma` |
-| `gsound` | `gsound` |
-
-## 8. Build budgie-desktop-services
-
-The GitHub mirror was not publicly accessible. Use the upstream forge.
-
-### Install CMake and Qt/KDE dependencies
-
-```bash
-sudo pacman -S --needed \
-  cmake ninja qt6-base qt6-wayland kwayland extra-cmake-modules
-```
-
-### Build toml11 from source
-
-`toml11` is not available in the Artix repositories.
-
-```bash
-cd "$HOME"
-git clone --depth 1 https://github.com/ToruNiina/toml11.git
-cd toml11
-
-cmake -S . -B build -G Ninja \
-  -DCMAKE_INSTALL_PREFIX=/usr \
-  -DCMAKE_BUILD_TYPE=Release
-
-cmake --build build
-sudo cmake --install build
-```
-
-### Build budgie-desktop-services
-
-```bash
-cd "$HOME"
-GIT_TERMINAL_PROMPT=0 git clone \
-  https://forge.moderndesktop.dev/BuddiesOfBudgie/budgie-desktop-services.git
-cd budgie-desktop-services
-
-cmake -S . -B build -G Ninja \
-  -DCMAKE_INSTALL_PREFIX=/usr \
-  -DCMAKE_BUILD_TYPE=Release \
-  -DINSTALL_DESKTOP_FILE=ON \
-  -DINSTALL_SERVICE_FILES=OFF \
-  -DINSTALL_LABWC=ON
-
-cmake --build build
-sudo cmake --install build
-```
-
-`INSTALL_SERVICE_FILES=OFF` prevents installation of a systemd user unit. `INSTALL_LABWC=ON` installs the labwc autostart integration.
-
-## 9. Build network-manager-applet 1.37.0
-
-```bash
-cd "$HOME"
-GIT_TERMINAL_PROMPT=0 git clone --depth 1 \
-  https://github.com/GNOME/network-manager-applet.git
-cd network-manager-applet
-
-sudo pacman -S --needed libappindicator-gtk3
-
-arch-meson . build -Dselinux=false
-ninja -C build
-sudo ninja -C build install
-```
-
-SELinux support is disabled because SELinux is not used on this VM.
-
-## Add Power button and restart mapping to functions.
-```bash
-cd "$HOME/budgie-session"
-cp -n gnome-session/gsm-system.c gnome-session/gsm-system.c.before-prepare-fix
-
-python3 - <<'PY'
-from pathlib import Path
-
-p = Path("gnome-session/gsm-system.c")
-s = p.read_text()
-
-if "null_prepare_shutdown" not in s:
-    s = s.replace(
-        "#include <glib/gi18n.h>",
-        "#include <glib/gi18n.h>\n#include <stdlib.h>"
-    )
-    s = s.replace(
-        "static void do_nothing (void) { }",
-        """static void do_nothing (void) { }
-
-static void null_prepare_shutdown (GsmSystem *self, gboolean restart)
-{
-        int status = system (restart ? "/usr/bin/loginctl reboot" : "/usr/bin/loginctl poweroff");
-        if (status != 0)
-                g_signal_emit_by_name (self, "shutdown-prepared", FALSE);
-}"""
-    )
-    s = s.replace(
-        "iface->prepare_shutdown  = (void *) do_nothing;",
-        "iface->prepare_shutdown  = (void *) null_prepare_shutdown;"
-    )
-    p.write_text(s)
-PY
-
-grep -n -A8 'null_prepare_shutdown' gnome-session/gsm-system.c
-
-ninja -C build
-sudo ninja -C build install
-```
-Reboot
-
-## Verify power support
-
-```bash
-gdbus call --system --dest org.freedesktop.login1 \
-  --object-path /org/freedesktop/login1 \
-  --method org.freedesktop.login1.Manager.CanPowerOff
-
-gdbus call --system --dest org.freedesktop.login1 \
-  --object-path /org/freedesktop/login1 \
-  --method org.freedesktop.login1.Manager.CanReboot
-```
-
-## 10. Enable SDDM and reboot
-
-```bash
-pacman -Q sddm || sudo pacman -S sddm
-sudo dinitctl --offline enable sddm
-sudo reboot
-```
-
-At SDDM, select **Budgie** in the session menu.
-
-## 11. Verify the installation
-
-```bash
-echo "$XDG_CURRENT_DESKTOP"
-echo "$XDG_SESSION_TYPE"
-fastfetch
-command -v nm-applet
-ps -ef | grep -E 'labwc|budgie-panel|nm-applet|org.buddiesofbudgie.Services' | grep -v grep
-```
-
-Expected:
-
-```text
-Budgie
-wayland
-/usr/bin/nm-applet
-```
-
-`fastfetch` should report similar to:
-
-```text
-Desktop Environment: Budgie 10.10.4
-Window Manager: labwc 0.20.3 (Wayland)
-```
-
-Manual checks:
-
-- Panel loads and applets appear
-- Applications launch
-- Budgie Control Center opens
-- Network indicator appears
-- Lock screen works with `gtklock`
-
-## Source components
-
-| Component | Version | Source |
-|---|---:|---|
-| magpie | 0.9.4 | `BuddiesOfBudgie/magpie` |
-| budgie-session | 1.0.1 | GitHub tag `v1.0.1` |
-| budgie-desktop | 10.10.4 | GitHub tag `v10.10.4` |
-| budgie-control-center | 2.1.3 | GitHub tag `v2.1.3` |
-| budgie-desktop-services | 1.0.3 | `forge.moderndesktop.dev` |
-| toml11 | main branch | `ToruNiina/toml11` |
-| network-manager-applet | 1.37.0 | GNOME GitHub mirror |
-
-## Maintenance and rollback
-
-- Plasma was not removed. Select **Plasma** at SDDM to roll back the desktop.
-- Source-installed components are not tracked by pacman and will not be updated by `pacman -Syu`; rebuild them when updating.
-- For reproducibility, pin `toml11`, `magpie`, `budgie-desktop-services`, and `network-manager-applet` to specific commits rather than building moving branches.
+Plasma is left in place and can be selected at SDDM.

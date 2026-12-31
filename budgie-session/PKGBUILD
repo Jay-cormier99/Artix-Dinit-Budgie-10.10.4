@@ -1,0 +1,24 @@
+pkgname=budgie-session
+pkgver=1.0.1
+pkgrel=1
+pkgdesc='budgie-session for Budgie on Artix dinit (no systemd)'
+arch=('x86_64')
+url='https://github.com/BuddiesOfBudgie/budgie-session'
+license=('custom')
+makedepends=(git meson ninja glib2-devel xtrans)
+depends=(gnome-desktop gtk3 json-glib libepoxy libice libsm wayland)
+source=("$pkgname::git+https://github.com/BuddiesOfBudgie/budgie-session.git#commit=020e5d0f55ee5ac186bcfac8aeb1dd765d275498" 'loginctl-power.patch')
+sha256sums=('SKIP' 'a731cffb72159fe44af605ed34006de392a257b24436e406d6c5a897b982b6d5')
+
+prepare() {
+  git -C "$pkgname" apply "$srcdir/loginctl-power.patch"
+}
+
+build() {
+  arch-meson "$pkgname" build --sysconfdir=/etc -Dsystemd=false -Dsystemd_session=disable -Dsystemd_journal=false -Dman=false
+  meson compile -C build
+}
+
+package() {
+  meson install -C build --destdir "$pkgdir"
+}

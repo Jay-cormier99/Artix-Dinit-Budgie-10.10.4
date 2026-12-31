@@ -1,0 +1,35 @@
+diff --git a/gnome-session/gsm-system.c b/gnome-session/gsm-system.c
+index 39b59f9..3546d3e 100644
+--- a/gnome-session/gsm-system.c
++++ b/gnome-session/gsm-system.c
+@@ -20,6 +20,7 @@
+ 
+ #include <glib-object.h>
+ #include <glib/gi18n.h>
++#include <stdlib.h>
+ 
+ #include "gsm-system.h"
+ 
+@@ -76,6 +77,13 @@ typedef GObject GsmSystemNull;
+ typedef GObjectClass GsmSystemNullClass;
+ 
+ static void do_nothing (void) { }
++
++static void null_prepare_shutdown (GsmSystem *self, gboolean restart)
++{
++        int status = system (restart ? "/usr/bin/loginctl reboot" : "/usr/bin/loginctl poweroff");
++        if (status != 0)
++                g_signal_emit_by_name (self, "shutdown-prepared", FALSE);
++}
+ static gboolean return_true (void) { return TRUE; }
+ static gboolean return_false (void) { return TRUE; }
+ 
+@@ -96,7 +104,7 @@ gsm_system_null_init_iface (GsmSystemInterface *iface)
+         iface->set_session_idle  = (void *) do_nothing;
+         iface->is_login_session  = (void *) return_true;
+         iface->set_inhibitors    = (void *) do_nothing;
+-        iface->prepare_shutdown  = (void *) do_nothing;
++        iface->prepare_shutdown  = (void *) null_prepare_shutdown;
+         iface->complete_shutdown = (void *) do_nothing;
+         iface->is_last_session_for_user = (void *) return_false;
+ }

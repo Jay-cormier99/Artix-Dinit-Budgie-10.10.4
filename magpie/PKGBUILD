@@ -1,0 +1,20 @@
+pkgname=magpie
+pkgver=0.9.4
+pkgrel=1
+pkgdesc='magpie for Budgie on Artix dinit (no systemd)'
+arch=('x86_64')
+url='https://github.com/BuddiesOfBudgie/magpie'
+license=('custom')
+makedepends=(git meson ninja glib2-devel gobject-introspection sysprof wayland-protocols egl-wayland)
+depends=(at-spi2-core colord gnome-desktop gnome-settings-daemon graphene gsettings-desktop-schemas gtk3 json-glib lcms2 libcanberra libelogind libinput libpipewire libwacom libxkbcommon-x11 libxkbfile startup-notification xkeyboard-config xorg-xwayland)
+source=("$pkgname::git+https://github.com/BuddiesOfBudgie/magpie.git#commit=08258450d05ff23ed9d572a13e9a12727a8230e8")
+sha256sums=('SKIP')
+
+build() {
+  arch-meson "$pkgname" build -Degl_device=true -Dsystemd=false -Dwith_shared_components=true
+  meson compile -C build
+}
+
+package() {
+  meson install -C build --destdir "$pkgdir"
+}

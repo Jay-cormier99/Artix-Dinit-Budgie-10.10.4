@@ -1,0 +1,24 @@
+pkgname=budgie-desktop
+pkgver=10.10.4
+pkgrel=1
+pkgdesc='budgie-desktop for Budgie on Artix dinit (no systemd)'
+arch=('x86_64')
+url='https://github.com/BuddiesOfBudgie/budgie-desktop'
+license=('custom')
+makedepends=(git meson ninja vala sassc intltool glib2-devel gobject-introspection)
+depends=(accountsservice alsa-lib budgie-session gammastep gnome-desktop gnome-settings-daemon grim gsettings-desktop-schemas gstreamer gtk-layer-shell gtk3 gtklock labwc libcanberra libgee libgtop libnotify libpeas-2 libpulse libxfce4windowing magpie mesa-utils polkit python-dbus python-gobject python-psutil slurp swaybg swayidle upower util-linux-libs wlopm xdg-desktop-portal-gtk xdg-desktop-portal-wlr xorg-xwayland zenity ibus)
+source=("$pkgname::git+https://github.com/BuddiesOfBudgie/budgie-desktop.git#commit=850d1a20481c77400b4bc580691a1226d3c638c5")
+sha256sums=('SKIP')
+
+prepare() {
+  git -C "$pkgname" submodule update --init
+}
+
+build() {
+  arch-meson "$pkgname" build --sysconfdir=/etc -Dwith-gtk-doc=false -Dwith-runtime-dependencies=false
+  meson compile -C build
+}
+
+package() {
+  meson install -C build --destdir "$pkgdir"
+}
