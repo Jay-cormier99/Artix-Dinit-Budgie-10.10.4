@@ -1,0 +1,10 @@
+*/src/
+*/pkg/
+*/*.pkg.tar.*
+*.log
+toml11/toml11/
+magpie/magpie/
+budgie-session/budgie-session/
+budgie-desktop/budgie-desktop/
+budgie-control-center/budgie-control-center/
+budgie-desktop-services/budgie-desktop-services/
