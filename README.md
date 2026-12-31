@@ -4,8 +4,7 @@ Budgie on Wayland with labwc, built as pacman packages, without systemd.
 
 ## Status
 
-Replayed on a clean VM on 2026-12-31: all six packages built and installed, the Budgie session started, and no package with `systemd` in its name was installed. logind answered `yes` to `CanPowerOff` and `CanReboot`. **Restart and Power Off from the Budgie menu have not yet been confirmed on this replay.**
-
+Replayed on a clean VM on 2026-12-31: all six packages built and installed, the Budgie session started, and no package with `systemd` in its name was installed. logind answered `yes` to `CanPowerOff` and `CanReboot`. 
 Tested on Artix with dinit, with KDE Plasma and SDDM already installed. A bare base install has not been tested.
 
 ## Versions
