@@ -277,6 +277,19 @@ grep -n -A8 'null_prepare_shutdown' gnome-session/gsm-system.c
 ninja -C build
 sudo ninja -C build install
 ```
+Reboot
+
+## Verify power support
+
+```bash
+gdbus call --system --dest org.freedesktop.login1 \
+  --object-path /org/freedesktop/login1 \
+  --method org.freedesktop.login1.Manager.CanPowerOff
+
+gdbus call --system --dest org.freedesktop.login1 \
+  --object-path /org/freedesktop/login1 \
+  --method org.freedesktop.login1.Manager.CanReboot
+```
 
 ## 10. Enable SDDM and reboot
 
