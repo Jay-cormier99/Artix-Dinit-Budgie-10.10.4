@@ -238,6 +238,46 @@ sudo ninja -C build install
 
 SELinux support is disabled because SELinux is not used on this VM.
 
+## Add Power button and restart mapping to functions.
+```bash
+cd "$HOME/budgie-session"
+cp -n gnome-session/gsm-system.c gnome-session/gsm-system.c.before-prepare-fix
+
+python3 - <<'PY'
+from pathlib import Path
+
+p = Path("gnome-session/gsm-system.c")
+s = p.read_text()
+
+if "null_prepare_shutdown" not in s:
+    s = s.replace(
+        "#include <glib/gi18n.h>",
+        "#include <glib/gi18n.h>\n#include <stdlib.h>"
+    )
+    s = s.replace(
+        "static void do_nothing (void) { }",
+        """static void do_nothing (void) { }
+
+static void null_prepare_shutdown (GsmSystem *self, gboolean restart)
+{
+        int status = system (restart ? "/usr/bin/loginctl reboot" : "/usr/bin/loginctl poweroff");
+        if (status != 0)
+                g_signal_emit_by_name (self, "shutdown-prepared", FALSE);
+}"""
+    )
+    s = s.replace(
+        "iface->prepare_shutdown  = (void *) do_nothing;",
+        "iface->prepare_shutdown  = (void *) null_prepare_shutdown;"
+    )
+    p.write_text(s)
+PY
+
+grep -n -A8 'null_prepare_shutdown' gnome-session/gsm-system.c
+
+ninja -C build
+sudo ninja -C build install
+```
+
 ## 10. Enable SDDM and reboot
 
 ```bash
